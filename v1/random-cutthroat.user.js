@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Autodarts – Random Cutthroat 1.0 (Praxistest)
 // @namespace    https://github.com/lukasschoengrundner/autodarts-random-cutthroat
-// @version      1.0.0-beta.1
+// @version      1.0.0-beta.2
 // @description  Cricket Random Cutthroat für ein gemeinsames Board oder einen privaten Zweierraum.
 // @match        https://play.autodarts.com/*
 // @match        https://play.autodarts.io/*
@@ -13,7 +13,7 @@
 // ==/UserScript==
 (() => {
   'use strict';
-  const VERSION = '1.0.0-beta.1';
+  const VERSION = '1.0.0-beta.2';
   const values = ['MISS', ...Array.from({length: 20}, (_, i) => ['S','D','T'].map(m => m + (i + 1))).flat(), 'S25', 'D25'];
   const compact = value => String(value ?? '').replace(/[\s_-]/g, '').toLowerCase();
   const own = (obj, key) => Object.hasOwn(obj, key);
@@ -225,16 +225,127 @@
   const ui = root.attachShadow({mode:'open'});
   const style = document.createElement('style');
   style.textContent = `
-    :host{all:initial;font:16px/1.45 system-ui,sans-serif;color:#172b2b}
-    *{box-sizing:border-box}section{position:fixed;inset:8px;z-index:2147483600;overflow:auto;background:#f4f6f2;border:1px solid #bfcac4;border-radius:16px;padding:clamp(12px,3vw,36px)}
-    main{max-width:1080px;margin:auto}header,.line,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}header h1{font-size:clamp(19px,3vw,30px);margin:0}h2{font-size:19px;margin:0 0 8px}
-    article{background:white;border:1px solid #ced8d0;border-radius:14px;padding:16px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
-    button,input,select{font:inherit;color:inherit;padding:8px 10px;border-radius:8px;border:1px solid #afc0b5;background:white;max-width:100%}
-    button{cursor:pointer}button:disabled{opacity:.45;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #df9924}
-    .primary,.active{background:#185743;color:white}.row{margin:5px 0;flex-wrap:nowrap}.row input{flex:1;min-width:0}.grip{width:48px;touch-action:none;cursor:grab;font-size:12px;padding:10px 2px}.drop{outline:2px solid #df9924}
-    small,summary{color:#405b51}.table{overflow:auto}table{border-collapse:collapse;width:100%}td,th{text-align:center;padding:6px;border-bottom:1px solid #d9e5dd}th:first-child{text-align:left}.current{background:#e7f2eb}.closed{color:#086537;font-weight:bold}
-    .darts{display:flex;gap:6px;margin:10px 0}.darts label{min-width:0;flex:1}.darts select{width:100%}.score{font-weight:bold}.badge{font-size:13px}
-    #launcher{position:fixed;right:15px;bottom:16px;z-index:2147483600}.notice{color:#873e04}details{margin:10px 0}nav{margin-top:10px}
+    :host {
+      all:initial;
+      color-scheme:dark;
+      --bg:#0b1116; --panel:#131c23; --field:#0e161c; --raised:#1c2932;
+      --line:#33434e; --soft-line:#293740; --text:#f3f6f8; --muted:#afbec7;
+      --mint:#89eac4; --gold:#ffca78; --display:"Barlow Semi Condensed",Bahnschrift,"Segoe UI",system-ui,sans-serif;
+      font:16px/1.4 "Inter","Segoe UI",system-ui,sans-serif;
+      color:var(--text);
+    }
+    *,*::before,*::after {box-sizing:border-box}
+    [hidden] {display:none!important}
+    section {
+      position:fixed; inset:0; z-index:2147483600; overflow:auto; overscroll-behavior:contain;
+      padding:clamp(14px,2.2vw,32px);
+      background:radial-gradient(ellipse at 10% 0%,#162a2c 0,transparent 46rem),var(--bg);
+    }
+    main {max-width:1400px; margin:0 auto}
+    header,.line,nav,.turn-bar,.turn-meta,.board-key,.row {display:flex; align-items:center; flex-wrap:wrap; gap:9px}
+    header {justify-content:space-between; padding-bottom:12px; border-bottom:1px solid var(--line)}
+    h1,h2,p {margin:0}
+    h1,h2,.player-name,.score-name,.score td {font-family:var(--display)}
+    h1 {display:flex; align-items:center; gap:12px; font-size:clamp(22px,2.6vw,36px); line-height:1.12; letter-spacing:-.035em}
+    .brand-mark {
+      flex:none; width:30px; height:30px; border:2px solid var(--mint); border-radius:50%;
+      background:radial-gradient(circle,var(--mint) 0 3px,transparent 3.5px 7px,var(--mint) 7.5px 8.5px,transparent 9px);
+    }
+    h2 {font-size:clamp(20px,1.7vw,26px); line-height:1.18; letter-spacing:-.02em; overflow-wrap:anywhere}
+    .badge {font-size:12px; font-variant-numeric:tabular-nums; color:var(--muted)}
+    #diagnosis,.notice {font-size:14px; overflow-wrap:anywhere}
+    #diagnosis {display:flex; align-items:baseline; gap:8px; margin:9px 0 14px; color:var(--muted)}
+    #diagnosis::before {content:""; width:8px; height:8px; flex:none; border-radius:50%; align-self:center; background:#81929b}
+    #diagnosis[data-state="online"]::before {background:var(--mint)}
+    #diagnosis[data-state="offline"]::before {background:var(--gold)}
+    .notice {margin-bottom:12px; color:var(--gold)}
+    article {min-width:0; padding:clamp(14px,1.6vw,24px); border:1px solid var(--line); border-radius:16px; background:var(--panel)}
+    article > h2 {margin-bottom:14px}
+    label,small {color:var(--muted)}
+    small {font-size:14px}
+    nav {margin-top:14px}
+    button,input,select {
+      max-width:100%; min-height:40px; padding:8px 13px; border:1px solid var(--line); border-radius:9px;
+      font:inherit; color:var(--text); background:var(--field);
+    }
+    button {cursor:pointer; background:var(--raised); font-weight:600; line-height:1.2}
+    button:enabled:hover {border-color:var(--muted); background:#293a44}
+    button:disabled {opacity:.45; cursor:default}
+    :is(button,input,select,.score-scroll):focus-visible {outline:3px solid var(--gold); outline-offset:2px}
+    button.primary,#launcher {border-color:var(--mint); background:var(--mint); color:#10271e}
+    button.primary:enabled:hover,#launcher:hover {background:#acf3d7; border-color:#acf3d7}
+    .setup-grid {display:grid; grid-template-columns:1fr 1fr; gap:14px}
+    .setup-grid article:first-child {grid-row:span 2}
+    .setup-grid .line label,.setup-grid p label {display:inline-flex; flex-wrap:wrap; align-items:center; gap:7px}
+    .setup-grid p {margin:12px 0 6px}
+    .row {margin:8px 0; flex-wrap:nowrap}
+    .row input {flex:1; min-width:0; font:650 clamp(21px,2.2vw,30px)/1.15 var(--display)}
+    .grip {width:42px; padding:8px 0; touch-action:none; cursor:grab; color:var(--muted); font-size:14px}
+    .drop {outline:2px solid var(--gold); border-radius:9px}
+    .turn-bar {justify-content:space-between; gap:12px; padding-block:clamp(13px,1.4vw,20px); border-left:4px solid var(--mint)}
+    .turn-bar h2 {margin:0; line-height:1.08}
+    .player-name {font-size:clamp(34px,3.8vw,60px); font-weight:750; letter-spacing:-.04em}
+    .turn-status {font:500 clamp(17px,1.6vw,23px)/1.2 var(--display); color:var(--muted); white-space:nowrap}
+    .turn-meta {margin-top:5px; font-size:14px; color:var(--muted)}
+    .turn-meta strong {font-variant-numeric:tabular-nums; color:var(--text)}
+    .turn-bar nav {margin:0}
+    .grid {display:grid; grid-template-columns:minmax(230px,.8fr) minmax(0,1.6fr); gap:14px; margin:14px 0}
+    .board-card,.score-card {overflow:hidden}
+    .board-card {display:flex; flex-direction:column}
+    .board-card h2 {margin-bottom:0}
+    .board-owner {color:var(--mint)}
+    .board-frame {padding-top:18px; flex:1; display:grid; place-items:center}
+    .dartboard {display:block; width:min(100%,clamp(228px,24vw,322px)); height:auto}
+    @media (prefers-reduced-motion:no-preference) {
+      .dartboard {animation:board-settle .44s cubic-bezier(.2,.75,.25,1) both}
+      @keyframes board-settle {from {transform:translateY(-18px)} to {transform:translateY(0)}}
+    }
+    .board-rim {fill:#0d141a; stroke:#42515a; stroke-width:1.1}
+    .sector,.bull {--bed:#26343d; --band:#45535d; --number:#acbac2}
+    .sector.alternate {--bed:#1a252d; --band:#35434c}
+    .dartboard .open {--bed:#664d2e; --band:var(--gold); --number:#ffdaa2}
+    .dartboard .closed {--bed:#235348; --band:var(--mint); --number:var(--mint)}
+    .bed {fill:var(--bed); stroke:#10171b; stroke-width:.9}
+    .band {fill:none; stroke:var(--band); stroke-width:5}
+    .sector text {fill:var(--number); font:650 11px var(--display); text-anchor:middle; dominant-baseline:central}
+    .bull circle {fill:var(--bed); stroke:var(--band); stroke-width:1.3}
+    .bull circle:last-child {fill:var(--band); stroke:none}
+    .board-key {justify-content:center; gap:20px; margin-top:10px; font-size:14px; color:var(--muted)}
+    .board-key span::before {content:""; display:inline-block; width:10px; height:10px; margin-right:6px; border-radius:50%; background:var(--gold)}
+    .board-key span:last-child::before {background:var(--mint)}
+    .score-scroll {overflow-x:auto; scrollbar-color:var(--line) var(--panel); border-radius:8px}
+    table {position:relative; border-collapse:separate; border-spacing:0; width:100%; font-variant-numeric:tabular-nums}
+    th,td {padding:4px 10px; text-align:center}
+    tr > * {border-bottom:1px solid var(--soft-line)}
+    th:first-child {position:sticky; left:0; z-index:1; background:var(--panel); text-align:left}
+    thead th:first-child {font-size:14px; color:var(--muted)}
+    thead th:not(:first-child) {min-width:6.7rem; vertical-align:bottom}
+    .score-name {display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; max-width:18ch; margin:auto; font-size:clamp(22px,2.15vw,34px); line-height:1.12}
+    .current {background:#192e2b}
+    thead .current {color:var(--mint); border-bottom:2px solid var(--mint)}
+    tbody th {font-size:clamp(16px,1.4vw,21px)}
+    .mark {height:34px; font:700 clamp(20px,1.7vw,27px)/1 var(--display)}
+    .mark.closed {color:var(--mint)}
+    .score th,.score td {padding-top:9px; border:0}
+    .score th {color:var(--muted); font-size:15px}
+    .score td {font-size:clamp(23px,2.1vw,33px); font-weight:750; line-height:1.1}
+    .darts {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+    .darts label {min-width:0; font-size:14px}
+    .darts select {display:block; width:100%; margin-top:3px; font-size:16px}
+    .corrections,.test-throws {margin-bottom:14px}
+    .test-throws nav {gap:6px}
+    #launcher {position:fixed; right:15px; bottom:16px; z-index:2147483600; border-radius:999px}
+    @media (max-width:700px) {
+      section {padding:10px}
+      header {gap:6px}
+      .brand-mark {width:23px; height:23px}
+      .setup-grid,.grid {grid-template-columns:minmax(0,1fr); gap:10px}
+      .setup-grid article:first-child {grid-row:auto}
+      .dartboard {width:min(100%,246px)}
+      .grid {margin:10px 0}
+      .turn-bar nav {flex-wrap:wrap}
+      .score-scroll:focus-visible {outline-offset:-3px}
+    }
   `;
   const box = document.createElement('section');
   const main = document.createElement('main');
@@ -373,7 +484,7 @@
 
   function setup() {
     const editable = role==='local'?prefs.names.map((_,i)=>i):[role==='host'?0:1];
-    return `<article><h2>Spieler</h2><div id="players">${editable.map(i=>`<div class="row" data-row="${i}">
+    return `<div class="setup-grid"><article><h2>Spieler</h2><div id="players">${editable.map(i=>`<div class="row" data-row="${i}">
       ${role==='local'?`<button class="grip" data-grip="${i}" title="Ziehen oder Pfeiltasten verwenden" aria-label="Platz ${i+1} verschieben">➳➳➳</button>`:''}
       <input data-name="${i}" maxlength="50" aria-label="Spieler ${i+1}" value="${esc(prefs.names[i])}"></div>`).join('')}</div>
       ${role==='local'?btn('add','+ Spieler',prefs.names.length>=8)+btn('remove','− Spieler',prefs.names.length<=2):''}</article>
@@ -382,23 +493,25 @@
       ${prefs.mode==='board'?`<p><label>Board-Adresse <input id="address" value="${esc(prefs.address)}"></label> ${btn('connect','Verbinden')}</p><small>Vor dem Start alle Darts herausziehen.</small>`:''}
       <nav>${btn('start',role==='guest'?'Host startet':'Ziele auslosen & starten',role==='guest'||(role==='host'&&!friend),'primary')}</nav></article>
       <article><h2>Online zu zweit</h2>${role==='local'?`<div class="line">${btn('host','Raum erstellen')}<input id="code" maxlength="6" placeholder="Raumcode" aria-label="Raumcode">${btn('join','Beitreten')}</div>`:
-      `Raum <strong>${esc(code)}</strong> · ${esc(friend?.name||'')} ${btn('leave','Raum verlassen')}`}</article>`;
+      `Raum <strong>${esc(code)}</strong> · ${esc(friend?.name||'')} ${btn('leave','Raum verlassen')}`}</article></div>`;
   }
   const statusText={clear:'Board leeren',pulling:'Darts herausziehen',sync:'Board und Aufnahme prüfen'};
   function boardDiagram(g, marks) {
     const order=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
     const point=(angle,r)=>[120+r*Math.sin(angle*Math.PI/180),120-r*Math.cos(angle*Math.PI/180)];
+    const targetClass=n=>!g.numbers.includes(n)?'':marks[n]===3?'closed':'open';
     const wedges=order.map((n,i)=>{
       const angle=i*18;
-      const needed=g.numbers.includes(n), closed=marks[n]===3;
-      const fill=needed?(closed?'#246d52':'#f8ce75'):(i%2?'#eceee8':'#cbd3ca');
-      const a=point(angle-9,91),b=point(angle+9,91),t=point(angle,104);
-      return `<path d="M120 120 L${a} A91 91 0 0 1 ${b} Z" fill="${fill}" stroke="white"/>
-        <text x="${t[0]}" y="${t[1]}" text-anchor="middle" dominant-baseline="central" font-size="10">${n}</text>`;
+      const arc=r=>`${point(angle-9,r)} A${r} ${r} 0 0 1 ${point(angle+9,r)}`;
+      const [x,y]=point(angle,104);
+      return `<g class="sector ${i%2?'alternate ':''}${targetClass(n)}">
+        <path class="bed" d="M120 120 L${arc(91)} Z"/>
+        <path class="band" d="M${arc(54)} M${arc(88)}"/>
+        <text x="${x}" y="${y}">${n}</text></g>`;
     }).join('');
-    const bullFill=g.numbers.includes(25)?(marks[25]===3?'#246d52':'#f8ce75'):'#cbd3ca';
-    return `<svg viewBox="0 0 240 240" style="display:block;width:min(100%,280px);margin:auto" role="img" aria-label="Ziele des aktuellen Spielers">
-      ${wedges}<circle cx="120" cy="120" r="12" fill="${bullFill}" stroke="white"/></svg>`;
+    return `<svg class="dartboard" viewBox="0 0 240 240" role="img" aria-label="Ziele des aktuellen Spielers">
+      <circle class="board-rim" cx="120" cy="120" r="118"/>${wedges}
+      <g class="bull ${targetClass(25)}"><circle cx="120" cy="120" r="8"/><circle cx="120" cy="120" r="3.5"/></g></svg>`;
   }
 
   function playing() {
@@ -406,34 +519,56 @@
     const control=(role!=='guest'||i===1) && (!onlineGame || link?.open);
     const editable=control && !game.final && (game.gate==='ready'||game.review);
     const manual=game.modes[i]==='manual';
-    const heading=winner!==null?game.names[winner]+' gewinnt!':game.names[i]+' ist dran';
+    const name=game.names[winner??i];
+    const turnStatus=winner!==null?'gewinnt!':'ist dran';
     const correction=(n)=>{
       const original=game.turn.raw[n];
       const selected=own(game.turn.edits,n)?game.turn.edits[n]??'ignore':'original';
       return `<label>Dart ${n+1}<select data-edit="${n}" ${editable?'':'disabled'}>${option('original',original||'Noch kein Wurf',selected)+option('ignore','Streichen',selected)+values.map(v=>option(v,v,selected)).join('')}</select></label>`;
     };
-    return `<article><h2>${esc(heading)}</h2><strong>${darts.length}/3 Darts</strong> · ${esc(game.review?'Vorherige Aufnahme korrigieren':statusText[game.gate] || (game.final?'Spiel beendet':'Aufnahme '+(game.turns.length+1)))}
-      <div class="darts">${[0,1,2].map(correction).join('')}</div>
-      <nav>${btn('previous','← Vorheriger Spieler',!control||game.final||!game.turns.length||!!darts.length||game.gate==='pulling')}
-      ${btn('undo',manual?'Letzten Wurf zurück':'Letzten Dart streichen',!editable||!darts.length)}
-      ${btn('reset','Aufnahme zurücksetzen',!editable||!darts.length)}
+    return `<article class="turn-bar"><div><h2 aria-label="${esc(name)} ${turnStatus}"><span class="player-name">${esc(name)}</span> <span class="turn-status">${turnStatus}</span></h2>
+      <div class="turn-meta"><strong>${darts.length}/3 Darts</strong><span>${esc(game.review?'Vorherige Aufnahme korrigieren':statusText[game.gate] || (game.final?'Spiel beendet':'Aufnahme '+(game.turns.length+1)))}</span></div></div><nav>
       ${btn('next',winner!==null?'Sieg bestätigen':'Nächster Spieler',!control||game.final||['clear','pulling'].includes(game.gate),'primary')}
       ${game.gate==='sync'?btn('resume','Board-Aufnahme übernehmen',!control):''}</nav></article>
-      <div class="grid"><article><h2>Ziele für ${esc(game.names[i])}</h2>${boardDiagram(game,players[i].marks)}<small>Gelb · offen &nbsp; Grün · geschlossen</small></article><article class="table"><h2>Spielstand</h2><table><thead><tr><th>Ziel</th>${game.names.map((n,j)=>`<th class="${j===i?'current':''}">${esc(n)}</th>`).join('')}</tr></thead><tbody>
-      ${game.numbers.map(n=>`<tr><th>${n===25?'Bull':n}</th>${players.map((p,j)=>`<td class="${j===i?'current ':''}${p.marks[n]===3?'closed':''}">${['–','/','×','⊗'][p.marks[n]||0]}</td>`).join('')}</tr>`).join('')}
-      <tr class="score"><th>Strafpunkte</th>${players.map(p=>`<td>${p.score}</td>`).join('')}</tr></tbody></table></article></div>
-      ${manual && editable && winner===null && darts.length<3?`<article><h2>Testwurf</h2><nav>${values.filter(v=>v==='MISS'||game.numbers.includes(Number(v.slice(1)))).map(v=>btn('hit-'+v,v)).join('')}</nav></article>`:''}
+      <div class="grid"><article class="board-card"><h2>Ziele für <span class="board-owner">${esc(game.names[i])}</span></h2>
+      <div class="board-frame">${boardDiagram(game,players[i].marks)}</div><div class="board-key"><span>Offen</span><span>Geschlossen</span></div></article>
+      <article class="score-card"><h2 id="score-title">Spielstand</h2><div class="score-scroll" role="region" aria-labelledby="score-title" tabindex="0"><table><thead><tr><th scope="col">Ziel</th>
+      ${game.names.map((n,j)=>`<th scope="col"${j===i?' class="current" aria-current="true"':''}><span class="score-name" title="${esc(n)}">${esc(n)}</span></th>`).join('')}</tr></thead><tbody>
+      ${game.numbers.map(n=>`<tr><th scope="row">${n===25?'Bull':n}</th>${players.map((p,j)=>{
+        const count=p.marks[n]||0;
+        return `<td class="mark${j===i?' current':''}${count===3?' closed':''}" aria-label="${count===1?'1 Mark':count+' Marks'}">${['','/','×','⊗'][count]}</td>`;
+      }).join('')}</tr>`).join('')}
+      <tr class="score"><th scope="row">Strafpunkte</th>${players.map(p=>`<td>${p.score}</td>`).join('')}</tr></tbody></table></div></article></div>
+      <article class="corrections"><h2>Aktuelle Aufnahme</h2><div class="darts">${[0,1,2].map(correction).join('')}</div>
+      <nav>${btn('previous','← Vorheriger Spieler',!control||game.final||!game.turns.length||!!darts.length||game.gate==='pulling')}
+      ${btn('undo',manual?'Letzten Wurf zurück':'Letzten Dart streichen',!editable||!darts.length)}
+      ${btn('reset','Aufnahme zurücksetzen',!editable||!darts.length)}</nav></article>
+      ${manual && editable && winner===null && darts.length<3?`<article class="test-throws"><h2>Testwurf</h2><nav>${values.filter(v=>v==='MISS'||game.numbers.includes(Number(v.slice(1)))).map(v=>btn('hit-'+v,v)).join('')}</nav></article>`:''}
       <nav>${role!=='guest'?btn('new','Neues Spiel'):''} ${onlineGame && role==='local'?btn('host','Raum erneut öffnen'):''}
       ${onlineGame||role!=='local'?btn('leave','Online verlassen'):''}</nav>`;
   }
   function info() {
     const hook=main.querySelector('#diagnosis');
-    if(hook) hook.textContent=prefs.mode==='manual'?'Manuelle Eingabe':(connected?'Board verbunden':'Board offline')+' · '+diagnosis;
+    if(hook) {
+      hook.dataset.state=prefs.mode==='manual'?'manual':connected?'online':'offline';
+      hook.textContent=prefs.mode==='manual'?'Manuelle Eingabe':(connected?'Board verbunden':'Board offline')+' · '+diagnosis;
+    }
   }
   let previousMarkup='';
+  let boardTurn='', boardTurnStarted=0;
+  function restoreScoreScroll(previousLeft, changedTurn) {
+    const scroll=main.querySelector('.score-scroll');
+    scroll.scrollLeft=previousLeft;
+    if(!changedTurn || scroll.scrollWidth<=scroll.clientWidth)return;
+    const active=scroll.querySelector('th.current');
+    const fixedWidth=scroll.querySelector('th').offsetWidth;
+    const left=active.offsetLeft-fixedWidth;
+    const right=active.offsetLeft+active.offsetWidth-scroll.clientWidth;
+    scroll.scrollLeft=Math.max(right,Math.min(left,scroll.scrollLeft));
+  }
   function draw() {
     if(dragging)return;
-    const html=`<header><h1>Cricket Random Cutthroat</h1><div class="line"><span class="badge">${VERSION}</span>${btn('hide','Minimieren')}</div></header>
+    const html=`<header><h1><span class="brand-mark" aria-hidden="true"></span>Cricket Random Cutthroat</h1><div class="line"><span class="badge">${VERSION}</span>${btn('hide','Minimieren')}</div></header>
       <p id="diagnosis" aria-live="polite"></p>${roomStatus||storageError?`<p class="notice">${esc([roomStatus,storageError].filter(Boolean).join(' · '))}</p>`:''}
       ${game?playing():setup()}`;
     if(html!==previousMarkup){
@@ -443,7 +578,17 @@
         active?.matches('#code,#address')?'#'+active.id:null;
       const caret=selector?active.selectionStart:null,end=selector?active.selectionEnd:null;
       const draft=active?.id==='code'?active.value:null;
+      const previousLeft=main.querySelector('.score-scroll')?.scrollLeft??0;
       main.innerHTML=html;previousMarkup=html;
+      const board=main.querySelector('.dartboard');
+      if(board) {
+        // A camera update rebuilds the SVG mid-visit. Keep the animation on the same clock.
+        const turn=roundId+':'+game.epoch, now=performance.now();
+        const changedTurn=turn!==boardTurn;
+        if(changedTurn) {boardTurn=turn;boardTurnStarted=now;}
+        board.style.animationDelay=(boardTurnStarted-now)+'ms';
+        restoreScoreScroll(previousLeft,changedTurn);
+      }
       const replacement=selector && main.querySelector(selector);
       if(replacement){if(draft!==null)replacement.value=draft;replacement.focus();replacement.setSelectionRange(caret,end);}
     }
