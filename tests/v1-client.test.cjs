@@ -51,6 +51,20 @@ test('local userscript receives first socket hits, restores a visit, resyncs, an
   restored.wire('throwDetected',[17,16,12]);restored.click('resume');assert.match(restored.html(),/3\/3 Darts/);
   restored.wire('takeoutFinished',[]);assert.match(restored.html(),/Spieler 2 ist dran/);
 });
+test('unmarked targets stay visually empty and recover after resetting marked darts',()=>{
+  const env=devices(), c=env.client();
+  env.flush();c.mode('manual');c.click('start');
+  const number=c.saved().game.numbers.find(n=>n!==25);
+  const emptyCells=()=>[...c.html().matchAll(/aria-label="0 Marks"><\/td>/g)].length;
+  assert.equal(emptyCells(),14);
+  for(const [count,symbol] of [[1,'/'],[2,'×'],[3,'⊗']]){
+    c.click('hit-S'+number);
+    assert(c.html().includes('aria-label="'+count+(count===1?' Mark':' Marks')+'">'+symbol+'</td>'));
+    assert.equal(emptyCells(),13);
+  }
+  c.click('reset');
+  assert.equal(emptyCells(),14);
+});
 test('two devices score their own board, ignore inactive hits, and sync the next player once',()=>{
   const env=devices(),host=env.client(),guest=env.client();env.flush();
   host.click('host');env.flush();guest.code([...env.peers.keys()][0].slice(-6));guest.click('join');env.flush();

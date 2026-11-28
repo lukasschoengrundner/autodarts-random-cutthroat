@@ -1,13 +1,13 @@
 # Random Cutthroat 1.0 – Praxistest
 
-Eigenständiges Tampermonkey-Userscript, Version 1.0.0-beta.1. Es hat einen eigenen Eintrag und speichert seine Partien getrennt von 0.4.4. Vorhandene Spielernamen, Board-Adresse und Grundeinstellungen werden beim ersten Start aus 0.4.4 übernommen. Die erste Partie der neuen Version beginnt mit null Punkten.
+Eigenständiges Tampermonkey-Userscript, Version 1.0.0-beta.2. Es hat einen eigenen Eintrag und speichert seine Partien getrennt von 0.4.4. Vorhandene Spielernamen, Board-Adresse und Grundeinstellungen werden beim ersten Start aus 0.4.4 übernommen. Spielstände der Beta 1 lassen sich in der Beta 2 fortsetzen.
 
 ## Am Darts-PC installieren
 
 1. Die ZIP entpacken und die Datei `random-cutthroat.user.js` im Texteditor öffnen.
 2. In Tampermonkey **Neues Benutzerskript erstellen** wählen. Den Vorgabetext vollständig durch den Dateiinhalt ersetzen und mit **Strg+S** speichern.
 3. In der Tampermonkey-Übersicht für diesen Test den bisherigen Eintrag **Autodarts – Cricket Random Cutthroat** deaktivieren und den Eintrag **Autodarts – Random Cutthroat 1.0 (Praxistest)** aktivieren.
-4. Den geöffneten Autodarts-Tab mit **F5** neu laden. Im Overlay steht **1.0.0-beta.1**. Für eine Rückkehr die beiden Schalter wieder umstellen und den Tab neu laden.
+4. Den geöffneten Autodarts-Tab mit **F5** neu laden. Im Overlay steht **1.0.0-beta.2**. Für eine Rückkehr die beiden Schalter wieder umstellen und den Tab neu laden.
 
 ## Erste Aufnahme
 
